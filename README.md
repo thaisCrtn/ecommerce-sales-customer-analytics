@@ -122,6 +122,7 @@ These are analytical recommendations based on the synthetic dataset, not measure
 
 ```text
 ecommerce-sales-customer-analytics/
+├── data/                       # Generated locally by the Python script; not tracked
 ├── images/
 │   └── dashboard.png
 ├── scripts/
