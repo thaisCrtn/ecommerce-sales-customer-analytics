@@ -128,10 +128,8 @@ jobs:
           $$;
 
           SELECT
-              COUNT(*) AS order_items,
-              COUNT(*) FILTER (WHERE status = 'Completed') AS completed_orders
-          FROM orders
-          CROSS JOIN LATERAL (SELECT 1) AS keep_row;
+              (SELECT COUNT(*) FROM order_items) AS order_items,
+              (SELECT COUNT(*) FROM orders WHERE status = 'Completed') AS completed_orders;
 
           WITH customer_rfm AS (
               SELECT
