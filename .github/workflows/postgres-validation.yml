@@ -61,6 +61,19 @@ jobs:
           psql --set ON_ERROR_STOP=1 --command="\\copy orders (order_id, customer_id, order_date, status) FROM 'data/orders.csv' WITH (FORMAT csv, HEADER true)"
           psql --set ON_ERROR_STOP=1 --command="\\copy order_items (order_id, product_id, quantity, unit_price) FROM 'data/order_items.csv' WITH (FORMAT csv, HEADER true)"
 
+      - name: Execute all analytical SQL scripts
+        run: |
+          for sql_file in \
+            sql/02_data_exploration.sql \
+            sql/03_customer_analysis.sql \
+            sql/04_product_analysis.sql \
+            sql/05_sales_analysis.sql \
+            sql/06_advanced_analysis.sql
+          do
+            echo "Executing ${sql_file}"
+            printf '\\o /dev/null\n\\i %s\n\\o\n' "${sql_file}" | psql --set ON_ERROR_STOP=1
+          done
+
       - name: Run project validation queries
         run: psql --set ON_ERROR_STOP=1 --file=sql/07_project_validation.sql
 
