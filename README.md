@@ -11,6 +11,8 @@ This project analyses e-commerce transactions and customer purchasing behaviour 
 
 The goal is to demonstrate how transactional data can be transformed into business metrics and insights that support commercial and customer-retention decisions.
 
+> **Validated results from the current generated dataset:** €39,060,687.01 revenue | 43,077 completed orders | €906.76 average order value | 7,423 customers with completed purchases.
+>
 > **Dataset note:** The dataset is synthetic and was generated with Python for this portfolio project.
 
 ## Business Problem
@@ -81,12 +83,12 @@ Approximately **74.2%** of registered customers made at least one completed purc
 
 ### RFM customer segments
 
-RFM analysis covers the **7,423 customers with at least one completed purchase**. Recency, frequency, and monetary dimensions are scored on a 1–5 scale; the resulting scores are used to classify customers.
+RFM analysis covers the **7,423 customers with at least one completed purchase**. Recency, frequency, and monetary dimensions are scored on a 1–5 scale using the SQL `NTILE(5)` window function; the resulting scores are used to classify customers. Segment counts below are aligned with the current data-generation script and the RFM query logic in this repository.
 
 | Segment | Customers | Share |
 |---|---:|---:|
-| At Risk | 2,201 | 29.65% |
-| Regular | 2,139 | 28.82% |
+| At Risk | 2,204 | 29.69% |
+| Regular | 2,136 | 28.78% |
 | Engaged | 1,582 | 21.31% |
 | High Value | 1,501 | 20.22% |
 | **Total** | **7,423** | **100%** |
@@ -155,7 +157,7 @@ ecommerce-sales-customer-analytics/
    CREATE DATABASE ecommerce_sales_db;
    ```
 
-3. Connect to the database and run `sql/01_database_setup.sql`.
+3. Connect to the database and run `sql/01_database_setup.sql` to create the four tables and their key constraints.
 4. Generate the CSV data:
 
    ```bash
