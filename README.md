@@ -164,7 +164,7 @@ ecommerce-sales-customer-analytics/
    python scripts/generate_data.py
    ```
 
-5. Import the generated CSV files into the corresponding PostgreSQL tables.
+5. Import the generated CSV files into the corresponding PostgreSQL tables in this order: `customers.csv`, `products.csv`, `orders.csv`, and `order_items.csv`. Load customers and products before orders, and orders before order items, to satisfy the foreign-key constraints.
 6. Run the SQL analysis scripts in order, from `02_data_exploration.sql` through `07_project_validation.sql`.
 
 ## Limitations
