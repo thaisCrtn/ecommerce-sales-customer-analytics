@@ -4,6 +4,7 @@
 ![SQL](https://img.shields.io/badge/SQL-Analytics-orange)
 ![Python](https://img.shields.io/badge/Python-Data%20Generation-yellow)
 ![Status](https://img.shields.io/badge/Status-Completed-success)
+![PostgreSQL Validation](https://github.com/thaisCrtn/ecommerce-sales-customer-analytics/actions/workflows/postgres-validation.yml/badge.svg)
 
 ## Project Overview
 
@@ -166,6 +167,20 @@ ecommerce-sales-customer-analytics/
 
 5. Import the generated CSV files into the corresponding PostgreSQL tables in this order: `customers.csv`, `products.csv`, `orders.csv`, and `order_items.csv`. Load customers and products before orders, and orders before order items, to satisfy the foreign-key constraints.
 6. Run the SQL analysis scripts in order, from `02_data_exploration.sql` through `07_project_validation.sql`.
+
+## PostgreSQL Reproducibility Check
+
+The repository includes an automated GitHub Actions workflow that runs against a temporary **PostgreSQL 16** service. It:
+
+1. Generates the synthetic CSV files using `scripts/generate_data.py`.
+2. Creates the database tables using `sql/01_database_setup.sql`.
+3. Loads all four CSV files into PostgreSQL.
+4. Executes the analytical SQL scripts from `02_data_exploration.sql` through `06_advanced_analysis.sql`.
+5. Runs `07_project_validation.sql` and checks the core metrics against the expected results.
+
+The full workflow completed successfully. The PostgreSQL instance is temporary and is created for each automated run.
+
+[View the successful PostgreSQL validation run](https://github.com/thaisCrtn/ecommerce-sales-customer-analytics/actions/runs/49394250613).
 
 ## Limitations
 
