@@ -83,12 +83,12 @@ Approximately **74.2%** of registered customers made at least one completed purc
 
 ### RFM customer segments
 
-RFM analysis covers the **7,423 customers with at least one completed purchase**. Recency, frequency, and monetary dimensions are scored on a 1–5 scale using the SQL `NTILE(5)` window function; the resulting scores are used to classify customers. Segment counts below are aligned with the current data-generation script and the RFM query logic in this repository.
+RFM analysis covers the **7,423 customers with at least one completed purchase**. Recency, frequency, and monetary dimensions are scored on a 1–5 scale using the SQL `NTILE(5)` window function; the resulting scores are used to classify customers. Segment counts below were reproduced in PostgreSQL 16 using the current data-generation script and the RFM query logic in this repository.
 
 | Segment | Customers | Share |
 |---|---:|---:|
-| At Risk | 2,204 | 29.69% |
-| Regular | 2,136 | 28.78% |
+| At Risk | 2,201 | 29.65% |
+| Regular | 2,139 | 28.82% |
 | Engaged | 1,582 | 21.31% |
 | High Value | 1,501 | 20.22% |
 | **Total** | **7,423** | **100%** |
