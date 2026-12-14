@@ -1,0 +1,176 @@
+name: PostgreSQL reproducibility checks
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/**"
+      - "sql/**"
+      - ".github/workflows/postgres-validation.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecommerce_sales_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ecommerce_sales_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGDATABASE: ecommerce_sales_db
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Generate synthetic CSV data
+        run: python scripts/generate_data.py
+
+      - name: Create database tables
+        run: psql --set ON_ERROR_STOP=1 --file=sql/01_database_setup.sql
+
+      - name: Load CSV files into PostgreSQL
+        run: |
+          psql --set ON_ERROR_STOP=1 --command="\\copy customers (customer_id, customer_name, country, signup_date) FROM 'data/customers.csv' WITH (FORMAT csv, HEADER true)"
+          psql --set ON_ERROR_STOP=1 --command="\\copy products (product_id, product_name, category) FROM 'data/products.csv' WITH (FORMAT csv, HEADER true)"
+          psql --set ON_ERROR_STOP=1 --command="\\copy orders (order_id, customer_id, order_date, status) FROM 'data/orders.csv' WITH (FORMAT csv, HEADER true)"
+          psql --set ON_ERROR_STOP=1 --command="\\copy order_items (order_id, product_id, quantity, unit_price) FROM 'data/order_items.csv' WITH (FORMAT csv, HEADER true)"
+
+      - name: Run project validation queries
+        run: psql --set ON_ERROR_STOP=1 --file=sql/07_project_validation.sql
+
+      - name: Assert core metrics and print RFM distribution
+        run: |
+          psql --set ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+              v_customers BIGINT;
+              v_products BIGINT;
+              v_orders BIGINT;
+              v_completed BIGINT;
+              v_purchasing_customers BIGINT;
+              v_revenue NUMERIC(14,2);
+              v_aov NUMERIC(12,2);
+          BEGIN
+              SELECT COUNT(*) INTO v_customers FROM customers;
+              SELECT COUNT(*) INTO v_products FROM products;
+              SELECT COUNT(*) INTO v_orders FROM orders;
+              SELECT COUNT(*) INTO v_completed FROM orders WHERE status = 'Completed';
+
+              SELECT COUNT(DISTINCT o.customer_id)
+              INTO v_purchasing_customers
+              FROM orders o
+              WHERE o.status = 'Completed';
+
+              SELECT ROUND(SUM(oi.quantity * oi.unit_price), 2)
+              INTO v_revenue
+              FROM orders o
+              JOIN order_items oi ON oi.order_id = o.order_id
+              WHERE o.status = 'Completed';
+
+              SELECT ROUND(
+                  SUM(oi.quantity * oi.unit_price) / COUNT(DISTINCT o.order_id), 2
+              )
+              INTO v_aov
+              FROM orders o
+              JOIN order_items oi ON oi.order_id = o.order_id
+              WHERE o.status = 'Completed';
+
+              IF v_customers <> 10000 THEN
+                  RAISE EXCEPTION 'Customer count mismatch: %', v_customers;
+              END IF;
+              IF v_products <> 500 THEN
+                  RAISE EXCEPTION 'Product count mismatch: %', v_products;
+              END IF;
+              IF v_orders <> 50000 THEN
+                  RAISE EXCEPTION 'Order count mismatch: %', v_orders;
+              END IF;
+              IF v_completed <> 43077 THEN
+                  RAISE EXCEPTION 'Completed order count mismatch: %', v_completed;
+              END IF;
+              IF v_purchasing_customers <> 7423 THEN
+                  RAISE EXCEPTION 'Purchasing customer count mismatch: %', v_purchasing_customers;
+              END IF;
+              IF v_revenue <> 39060687.01 THEN
+                  RAISE EXCEPTION 'Revenue mismatch: %', v_revenue;
+              END IF;
+              IF v_aov <> 906.76 THEN
+                  RAISE EXCEPTION 'Average order value mismatch: %', v_aov;
+              END IF;
+
+              RAISE NOTICE 'Core metric assertions passed.';
+          END
+          $$;
+
+          SELECT
+              COUNT(*) AS order_items,
+              COUNT(*) FILTER (WHERE status = 'Completed') AS completed_orders
+          FROM orders
+          CROSS JOIN LATERAL (SELECT 1) AS keep_row;
+
+          WITH customer_rfm AS (
+              SELECT
+                  c.customer_id,
+                  MAX(o.order_date) AS last_purchase_date,
+                  DATE '2025-12-31' - MAX(o.order_date) AS recency,
+                  COUNT(DISTINCT o.order_id) AS frequency,
+                  SUM(oi.quantity * oi.unit_price) AS monetary_value
+              FROM customers c
+              JOIN orders o ON o.customer_id = c.customer_id
+              JOIN order_items oi ON oi.order_id = o.order_id
+              WHERE o.status = 'Completed'
+              GROUP BY c.customer_id
+          ),
+          rfm_scores AS (
+              SELECT
+                  customer_id,
+                  6 - NTILE(5) OVER (ORDER BY recency ASC, customer_id) AS recency_score,
+                  6 - NTILE(5) OVER (ORDER BY frequency DESC, customer_id) AS frequency_score,
+                  6 - NTILE(5) OVER (ORDER BY monetary_value DESC, customer_id) AS monetary_score
+              FROM customer_rfm
+          ),
+          rfm_segments AS (
+              SELECT CASE
+                  WHEN recency_score + frequency_score + monetary_score >= 13 THEN 'High Value'
+                  WHEN recency_score + frequency_score + monetary_score >= 10 THEN 'Engaged'
+                  WHEN recency_score + frequency_score + monetary_score >= 7 THEN 'Regular'
+                  ELSE 'At Risk'
+              END AS rfm_segment
+              FROM rfm_scores
+          )
+          SELECT rfm_segment, COUNT(*) AS customer_count,
+                 ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 2) AS share_pct
+          FROM rfm_segments
+          GROUP BY rfm_segment
+          ORDER BY CASE rfm_segment
+              WHEN 'High Value' THEN 1
+              WHEN 'Engaged' THEN 2
+              WHEN 'Regular' THEN 3
+              WHEN 'At Risk' THEN 4
+          END;
+          SQL
